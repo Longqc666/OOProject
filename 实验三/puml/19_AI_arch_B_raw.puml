@@ -1,0 +1,66 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+skinparam ArrowColor #555555
+
+package "Client" {
+  [Web App]
+  [Mobile App]
+}
+
+package "Gateway" {
+  [API Gateway]
+  [BFF]
+}
+
+package "Services" {
+  [Agent Service]
+  [Renewal Service]
+  [Catalog Service]
+  [Policy Service]
+  [Audit Service]
+}
+
+package "Messaging" {
+  queue "Kafka Event Bus" as KAFKA
+  [Notification Worker]
+}
+
+cloud "External" {
+  [LLM Gateway]
+  [ILS Gateway]
+  [Identity Provider]
+}
+
+database "Renewal DB" as RDB
+database "Catalog DB" as CDB
+database "Audit DB" as ADB
+[Redis] as REDIS
+
+[Web App] --> [API Gateway]
+[Mobile App] --> [API Gateway]
+[API Gateway] --> [BFF]
+[BFF] --> [Agent Service]
+[BFF] --> [Renewal Service]
+[BFF] --> [Catalog Service]
+[Agent Service] --> [LLM Gateway]
+[Agent Service] --> [Renewal Service]
+[Renewal Service] --> [Policy Service]
+[Renewal Service] --> [ILS Gateway]
+[Renewal Service] --> RDB
+[Catalog Service] --> CDB
+[Policy Service] --> [Redis]
+[Renewal Service] --> KAFKA
+[Catalog Service] --> KAFKA
+[KAFKA] --> [Audit Service]
+[KAFKA] --> [Notification Worker]
+[Audit Service] --> ADB
+[API Gateway] --> [Identity Provider]
+
+note right of [Renewal Service]
+  Each service has its own database.
+  Distributed transaction is handled
+  by Kafka and compensation.
+end note
+@enduml

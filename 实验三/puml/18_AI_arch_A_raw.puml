@@ -1,0 +1,50 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+skinparam ArrowColor #555555
+
+package "Reader Channel" {
+  [Reader Portal]
+  [Chat UI]
+}
+
+package "Application Core" {
+  [Agent Service]
+  [Renewal Service]
+  [Catalog Service]
+  [Reservation Service]
+  [Policy Engine]
+  [Audit Service]
+}
+
+package "Infrastructure" {
+  database "PostgreSQL" as DB
+  [LLM Adapter]
+  [ILS Adapter]
+  [Redis Cache]
+}
+
+[Reader Portal] --> [Renewal Service]
+[Reader Portal] --> [Catalog Service]
+[Chat UI] --> [Agent Service]
+[Agent Service] --> [Renewal Service]
+[Agent Service] --> [Catalog Service]
+[Agent Service] --> [LLM Adapter]
+[Renewal Service] --> [Policy Engine]
+[Renewal Service] --> [ILS Adapter]
+[Renewal Service] --> DB
+[Catalog Service] --> DB
+[Reservation Service] --> DB
+[Policy Engine] --> DB
+[Audit Service] --> DB
+[Catalog Service] --> [Redis Cache]
+
+note right of [Agent Service]
+  Agent is the orchestrator.
+  It can call renewal directly.
+end note
+note bottom of [Policy Engine]
+  Policy rules are loaded from database.
+end note
+@enduml

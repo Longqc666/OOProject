@@ -1,0 +1,85 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+hide empty members
+
+class Reader {
+  - id : String
+  - name : String
+  - type : String
+}
+
+class Book {
+  - isbn : String
+  - title : String
+  - author : String
+}
+
+class Copy {
+  - barcode : String
+  - status : String
+}
+
+class Loan {
+  - id : String
+  - dueDate : Date
+  - renewCount : int
+  - status : String
+  + renew(days : int) : void
+}
+
+class RenewalApplication {
+  - id : String
+  - applyTime : Date
+  - result : String
+}
+
+class Reservation {
+  - id : String
+  - queueNo : int
+}
+
+class AgentSession {
+  - id : String
+  - state : String
+}
+
+class Policy {
+  - studentLimit : int
+  - teacherLimit : int
+  - days : int
+  + allowRenewWhenOverdue() : boolean
+}
+
+class AuditLog {
+  - id : String
+  - action : String
+}
+
+class AgentService {
+  + renew(readerId : String, bookId : String) : String
+}
+
+Reader "1" -- "0..*" Loan
+Book "1" *-- "1..*" Copy
+Copy "1" -- "0..*" Loan
+Loan "1" -- "0..1" RenewalApplication : 当前申请
+Copy "1" -- "0..*" Reservation : 预约
+AgentSession "*" -- "1" Loan : 直接引用
+Loan "1" -- "1" Policy : 使用
+AgentService --> Loan : 修改
+AgentService --> Policy : 校验
+AuditLog ..> Loan : 记录
+
+note right of AgentService
+  根据自然语言直接调用
+  renew(readerId, bookId)，
+  由 Loan.renew() 完成修改。
+end note
+note bottom of Policy
+  allowRenewWhenOverdue 默认为 true，
+  便于运营灵活配置。
+end note
+@enduml
