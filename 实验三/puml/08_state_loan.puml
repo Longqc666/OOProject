@@ -1,0 +1,41 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #FFFDF8
+  BorderColor #1F4D3E
+  FontSize 13
+}
+skinparam ArrowColor #4F5D53
+
+state "在借（正常）" as Active
+state "已逾期" as Overdue
+state "已归还" as Returned
+state "遗失/赔偿中" as Lost
+state "已关闭" as Closed
+
+[*] --> Active : 借出 / 生成 dueAt
+Active --> Active : 续借成功\n[未逾期 ∧ 未达上限\n∧ 无他人预约] / dueAt += 30, count += 1
+Active --> Overdue : 到期日 < 当前时间\n[未归还]
+Overdue --> Overdue : 续借被拒\n[BR-04]
+Active --> Returned : 归还 / returnedAt = now
+Overdue --> Returned : 归还并缴纳滞纳金
+Active --> Lost : 读者申报遗失
+Overdue --> Lost : 逾期后申报遗失
+Lost --> Closed : 赔偿完成
+Returned --> Closed : 归档
+Overdue --> Closed : 减免/核销
+Active --> Closed : 毕业/离校注销
+
+note right of Active
+  status 持久化为 ACTIVE；
+  “逾期”由 dueAt 派生，
+  避免后台任务未及时改写状态。
+end note
+note bottom of Overdue
+  逾期记录不允许续借；
+  归还后仍保留逾期历史，
+  供信用与统计使用。
+end note
+@enduml

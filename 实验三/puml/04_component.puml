@@ -1,0 +1,52 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam ArrowColor #6F7D72
+skinparam component {
+  BackgroundColor #FFFDF8
+  BorderColor #1F4D3E
+}
+
+package "qianmo-library / 单体应用" {
+  component "web-ui\n静态页面 + 原生 JS" as UI
+  component "api-server\nhttp.server + JSON API" as API
+  component "agent-runtime\nAgentOrchestrator / RiskGuard" as AGENT
+  component "library-app\nRenewBookService / ReserveService" as APP
+  component "domain\n实体 / 值对象 / 规则" as DOM
+  component "persistence\nRepository / SQLite" as REPO
+  component "audit-outbox\n审计事件 + Outbox" as AUDIT
+  component "adapters\nLLM / Identity / Notification" as ADP
+}
+
+database "data/library.db" as DB
+cloud "外部服务（可选）" {
+  [大语言模型 API] as LLM
+  [校园统一身份] as IDP
+}
+
+UI --> API : HTTP/JSON
+API --> APP : 用例调用
+API --> AGENT : 对话消息
+AGENT --> APP : ToolGateway
+APP --> DOM
+APP --> REPO
+APP --> AUDIT
+REPO --> DB
+AUDIT --> DB
+AGENT ..> ADP : LlmPort
+ADP ..> LLM
+API ..> ADP : IdentityPort
+IDP ..> ADP
+
+note right of AGENT
+  工具注册表只暴露 4 个用例：
+  search_catalog / list_loans /
+  renew_book / reserve_book
+end note
+note bottom of AUDIT
+  业务写与审计写在同一个
+  SQLite 事务中。
+end note
+@enduml

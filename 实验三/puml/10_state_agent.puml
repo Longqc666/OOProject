@@ -1,0 +1,54 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #FFFDF8
+  BorderColor #1F4D3E
+  FontSize 12
+}
+skinparam ArrowColor #4F5D53
+
+state "空闲\nIDLE" as Idle
+state "理解\nUNDERSTANDING" as Understand
+state "补槽\nSLOT_FILLING" as Slot
+state "规划\nPLANNING" as Plan
+state "等待确认\nCONFIRMING" as Confirm
+state "执行\nEXECUTING" as Execute
+state "答复\nRESPONDING" as Respond
+state "人工接管\nHANDOFF" as Handoff
+state "拒绝\nBLOCKED" as Blocked
+
+[*] --> Idle
+Idle --> Understand : 收到消息
+Understand --> Blocked : 提示注入 / 越权指令
+Understand --> Handoff : 投诉 / 明确转人工
+Understand --> Slot : 意图或槽位不足
+Slot --> Understand : 读者补充信息
+Understand --> Plan : 意图 + 槽位完整
+Plan --> Confirm : 写操作 / 生成 PendingAction
+Plan --> Execute : 读操作 / 直接调用
+Confirm --> Execute : 明确“确认”
+Confirm --> Respond : “取消” / 超时
+Confirm --> Slot : 目标不明确
+Execute --> Respond : 工具返回 / 业务结果
+Execute --> Handoff : 外部系统未知 / 连续失败
+Execute --> Blocked : 授权或规则拒绝
+Respond --> Idle : 会话保留，等待下一轮
+Blocked --> Handoff : 读者要求复核
+Handoff --> Idle : 人工关闭工单
+
+note right of Confirm
+  人工介入点 1：
+  任何写操作必须由读者确认。
+end note
+note right of Handoff
+  人工介入点 2：
+  风险、投诉、工具连续失败
+  转人工，保留会话上下文。
+end note
+note bottom of Execute
+  智能体只通过 ToolRegistry
+  调用应用服务，不直接写库。
+end note
+@enduml

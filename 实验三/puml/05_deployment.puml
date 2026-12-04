@@ -1,0 +1,48 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam ArrowColor #6F7D72
+
+node "读者设备" {
+  [浏览器\nChrome / Edge] as BROWSER
+}
+node "馆员工作站" {
+  [浏览器\n运营台] as OPSBROWSER
+}
+node "应用服务器\nPython 3.12 / 单进程" {
+  [静态资源\nHTML + CSS + JS] as STATIC
+  [HTTP API\n127.0.0.1:8765] as API
+  [应用与领域\nlibrary-app + domain] as APP
+  [SQLite 驱动] as DRIVER
+}
+node "数据卷" {
+  database "library.db\n业务 + 审计 + Outbox" as DB
+}
+cloud "可选外部服务" {
+  [DeepSeek / 兼容 LLM API] as LLM
+  [校园统一身份] as IDP
+  [邮件/短信网关] as MSG
+}
+
+BROWSER --> API : HTTPS / JSON
+OPSBROWSER --> API
+API --> STATIC
+API --> APP
+APP --> DRIVER
+DRIVER --> DB : 本地事务
+APP ..> LLM : 仅在线模式\n超时 3s，可降级
+APP ..> IDP : OIDC / CAS
+APP ..> MSG : 预约到馆通知
+
+note right of APP
+  离线演示模式不配置 LLM Key，
+  意图解析由确定性适配器完成；
+  核心借阅链路不依赖外部服务。
+end note
+note bottom of DB
+  单机部署；备份与审计归档
+  由运维脚本负责。
+end note
+@enduml

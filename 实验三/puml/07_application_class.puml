@@ -1,0 +1,117 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 30
+skinparam ranksep 42
+hide empty members
+hide circle
+
+package "应用层" {
+  class "续借用例 RenewBookUseCase" as RenewUC {
+    + renew(readerId, barcode, idemKey) : RenewalResult
+  }
+  class "检索用例 SearchCatalogQuery" as SearchUC {
+    + search(q, category) : BookView[]
+  }
+  class "预约用例 ReserveBookUseCase" as ReserveUC {
+    + reserve(readerId, isbn, idemKey) : ReservationResult
+  }
+  class "账户查询 AccountQuery" as AccountUC {
+    + account(readerId) : AccountView
+  }
+}
+
+package "智能体编排" {
+  class "AgentOrchestrator" as Agent {
+    - state : AgentState
+    + handle(readerId, sessionId, text) : AssistantReply
+    - understand(text) : Intent
+    - plan(intent) : ToolCall
+    - execute(action) : ToolResult
+  }
+  class "RiskGuard" as Guard {
+    + inspect(text) : RiskVerdict
+  }
+  class "IntentParser" as Intent {
+    + parse(text, context) : Intent | null
+  }
+  class "ToolRegistry" as Registry {
+    - tools : Map<String, ToolSpec>
+    + find(name) : ToolSpec
+    + list() : ToolSpec[]
+  }
+  class "ToolSpec" as Spec {
+    - name : String
+    - schema : JSON
+    - writeOperation : boolean
+    + invoke(args) : ToolResult
+  }
+  class "ConfirmationGate" as Gate {
+    + require(action) : PendingAction
+    + verify(session, answer) : boolean
+  }
+  class "SessionStore" as Sessions {
+    + load(sessionId) : AgentSession
+    + save(session) : void
+  }
+  class "ReplyComposer" as Reply {
+    + compose(result) : String
+  }
+}
+
+package "端口" {
+  interface "LlmPort" as LlmPort {
+    + parseIntent(text, catalog) : IntentCandidate
+  }
+  interface "AuditPort" as AuditPort {
+    + append(event) : void
+  }
+  interface "IdempotencyPort" as IdemPort {
+    + get(key, scope) : Result
+    + put(key, scope, result) : void
+  }
+  interface "ClockPort" as ClockPort {
+    + now() : DateTime
+  }
+}
+
+class "RenewalPolicy" as Policy
+class "RenewalDecision" as Decision
+class "RenewalResult" as Result
+class "AssistantReply" as ReplyDTO
+
+Agent --> Guard
+Agent --> Intent
+Agent --> Registry
+Agent --> Gate
+Agent --> Sessions
+Agent --> Reply
+Agent --> LlmPort : 可选
+Registry --> Spec
+Spec --> RenewUC : 写工具
+Spec --> ReserveUC : 写工具
+Spec --> SearchUC : 读工具
+Spec --> AccountUC : 读工具
+RenewUC --> Policy
+Policy --> Decision
+RenewUC --> IdemPort
+RenewUC --> AuditPort
+RenewUC --> Result
+Reply --> ReplyDTO
+Guard ..> AuditPort : 拦截留痕
+Agent ..> ClockPort : 过期判断
+
+note right of Gate
+  写工具必须：
+  1) 参数 schema 校验；
+  2) 读者身份来自会话而非模型；
+  3) 明确确认后才执行。
+end note
+note bottom of LlmPort
+  离线模式由 IntentParser
+  实现同一接口；在线模式
+  才接真实大模型。
+end note
+@enduml

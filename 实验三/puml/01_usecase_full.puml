@@ -1,0 +1,88 @@
+@startuml
+left to right direction
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #F3EEE3
+  BorderColor #8C7B5F
+  FontSize 12
+}
+skinparam actorStyle awesome
+skinparam rectangle {
+  BackgroundColor #FBF8F1
+  BorderColor #1F4D3E
+}
+
+actor "读者" as Reader
+actor "馆员" as Librarian
+actor "系统管理员" as Admin
+actor "大语言模型\n（外部服务）" as LLM
+actor "校园统一身份" as IdP
+actor "图书馆集成系统\n（ILS）" as ILS
+
+rectangle "阡陌图书馆 · 智能借阅助手" {
+  package "读者服务子系统" {
+    usecase "UC-01 检索馆藏" as UC01
+    usecase "UC-02 查看借阅" as UC02
+    usecase "UC-03 续借图书" as UC03
+    usecase "UC-04 预约图书" as UC04
+    usecase "UC-05 取消预约" as UC05
+    usecase "UC-06 查看账户" as UC06
+    usecase "UC-07 智能问答" as UC07
+    usecase "UC-08 转人工" as UC08
+  }
+  package "流通管理子系统" {
+    usecase "UC-09 借出图书" as UC09
+    usecase "UC-10 归还图书" as UC10
+    usecase "UC-11 处理逾期" as UC11
+    usecase "UC-12 维护预约队列" as UC12
+    usecase "UC-13 处理对账异常" as UC13
+  }
+  package "平台支撑子系统" {
+    usecase "UC-14 身份认证" as UC14
+    usecase "UC-15 规则配置与发布" as UC15
+    usecase "UC-16 审计查询" as UC16
+    usecase "UC-17 监控告警" as UC17
+  }
+}
+
+Reader --> UC01
+Reader --> UC02
+Reader --> UC03
+Reader --> UC04
+Reader --> UC05
+Reader --> UC06
+Reader --> UC07
+Reader --> UC08
+
+Librarian --> UC09
+Librarian --> UC10
+Librarian --> UC11
+Librarian --> UC12
+Librarian --> UC13
+Librarian --> UC16
+
+Admin --> UC15
+Admin --> UC16
+Admin --> UC17
+
+LLM ..> UC07 : 语言理解/生成
+IdP ..> UC14 : 认证断言
+ILS ..> UC09 : 借出回执
+ILS ..> UC10 : 归还回执
+
+UC03 ..> UC14 : <<include>>
+UC07 ..> UC01 : <<include>>
+UC07 ..> UC03 : <<include>>
+UC08 ..> UC07 : <<extend>>
+
+note right of UC03
+  核心用例：
+  本人 / 在借 / 未逾期 /
+  未达上限 / 无他人预约
+end note
+@enduml

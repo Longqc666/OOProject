@@ -1,0 +1,77 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 14
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam packageStyle folder
+skinparam ArrowColor #4F5D53
+
+package "表现层 Presentation" {
+  package "读者 Web 端" as UI1
+  package "馆员运营台" as UI2
+}
+
+package "接入层 Adapter" {
+  package "HTTP JSON API" as API
+  package "对话入口" as CHAT
+  package "身份与权限拦截" as AUTH
+}
+
+package "应用层 Application" {
+  package "读者服务\n检索 / 借阅 / 续借 / 预约" as APP1
+  package "流通服务\n借出 / 归还 / 逾期" as APP2
+  package "智能体编排\nAgent / Tool / Gate" as APP3
+  package "运营查询\n流水 / 审计" as APP4
+}
+
+package "领域层 Domain" {
+  package "馆藏\nBook / Copy" as D1
+  package "借阅\nLoan / RenewalRequest" as D2
+  package "预约\nReservation" as D3
+  package "规则\nRenewalPolicy" as D4
+  package "审计\nAuditEvent / Outbox" as D5
+}
+
+package "基础设施 Infrastructure" {
+  package "持久化\nRepository / SQLite" as I1
+  package "外部适配\nLLM / 身份 / ILS / 通知" as I2
+}
+
+cloud "外部系统" {
+  package "大语言模型" as E1
+  package "校园身份" as E2
+  package "图书馆集成系统" as E3
+}
+
+UI1 --> API
+UI2 --> API
+UI1 --> CHAT
+API --> AUTH
+API --> APP1
+API --> APP2
+API --> APP4
+CHAT --> APP3
+APP3 --> APP1 : ToolGateway
+APP1 --> D1
+APP1 --> D2
+APP1 --> D3
+APP2 --> D2
+APP2 --> D3
+APP4 --> D5
+D2 --> D4 : 使用规则
+I1 ..> D1 : 实现端口
+I1 ..> D2 : 实现端口
+I2 ..> E1
+I2 ..> E2
+I2 ..> E3
+APP3 ..> I2 : LlmPort
+
+note right of APP3
+  编排层不持有规则；
+  写操作经 Gate 确认。
+end note
+note bottom of D4
+  规则版本随申请固化；
+  领域层不依赖 Web 与 LLM。
+end note
+@enduml

@@ -1,0 +1,137 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam ArrowColor #4F5D53
+skinparam entity {
+  BackgroundColor #FFFDF8
+  BorderColor #8C7B5F
+  FontSize 10
+}
+hide circle
+
+entity "readers\n读者" as readers {
+  * reader_id : TEXT <<PK>>
+  --
+  name : TEXT
+  reader_type : TEXT
+  status : TEXT
+  quota : INT
+}
+
+entity "books\n书目" as books {
+  * isbn : TEXT <<PK>>
+  --
+  title : TEXT
+  author : TEXT
+  category : TEXT
+  publisher : TEXT
+}
+
+entity "copies\n副本" as copies {
+  * barcode : TEXT <<PK>>
+  --
+  isbn : TEXT <<FK>>
+  location : TEXT
+  status : TEXT
+}
+
+entity "loans\n借阅" as loans {
+  * loan_id : TEXT <<PK>>
+  --
+  reader_id : TEXT <<FK>>
+  barcode : TEXT <<FK>>
+  borrowed_at : TEXT
+  due_at : TEXT
+  renew_count : INT
+  status : TEXT
+  version : INT
+}
+
+entity "reservations\n预约" as reservations {
+  * reservation_id : TEXT <<PK>>
+  --
+  reader_id : TEXT <<FK>>
+  isbn : TEXT <<FK>>
+  queue_no : INT
+  status : TEXT
+}
+
+entity "policy_versions\n规则版本" as policy {
+  * version : TEXT <<PK>>
+  --
+  extend_days : INT
+  max_student : INT
+  max_teacher : INT
+  published_at : TEXT
+}
+
+entity "renewal_requests\n续借申请" as renewals {
+  * request_id : TEXT <<PK>>
+  --
+  idempotency_key : TEXT <<UK>>
+  loan_id : TEXT <<FK>>
+  reader_id : TEXT <<FK>>
+  status : TEXT
+  reason_code : TEXT
+  old_due_at : TEXT
+  new_due_at : TEXT
+  rule_version : TEXT <<FK>>
+  decided_at : TEXT
+}
+
+entity "audit_events\n审计事件" as audit {
+  * event_id : TEXT <<PK>>
+  --
+  event_type : TEXT
+  actor : TEXT
+  subject : TEXT
+  payload : JSON
+  created_at : TEXT
+}
+
+entity "outbox\n外发事件" as outbox {
+  * event_id : TEXT <<PK>>
+  --
+  event_type : TEXT
+  payload : JSON
+  status : TEXT
+  created_at : TEXT
+}
+
+entity "agent_sessions\n智能体会话" as sessions {
+  * session_id : TEXT <<PK>>
+  --
+  reader_id : TEXT <<FK>>
+  state : TEXT
+  pending_action : JSON
+  updated_at : TEXT
+}
+
+entity "idempotency\n幂等键" as idem {
+  * key : TEXT <<PK>>
+  --
+  scope : TEXT
+  result_json : JSON
+  created_at : TEXT
+}
+
+readers ||--o{ loans
+copies ||--o{ loans
+books ||--o{ copies
+readers ||--o{ reservations
+books ||--o{ reservations
+loans ||--o{ renewals
+policy ||--o{ renewals
+readers ||--o{ sessions
+audit ||--|| outbox : 同 event_id
+
+note right of audit
+  审计不建外键：subject 是
+  业务标识，保留事件独立可读性。
+end note
+note bottom of idem
+  续借与预约共用幂等表，
+  以 scope 区分用例。
+end note
+@enduml

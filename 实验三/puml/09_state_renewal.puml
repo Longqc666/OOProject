@@ -1,0 +1,47 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #FFFDF8
+  BorderColor #8C7B5F
+  FontSize 12
+}
+skinparam ArrowColor #4F5D53
+
+state "待发起" as Draft
+state "预检中" as Checking
+state "待读者确认" as Confirming
+state "执行中" as Executing
+state "已生效" as Approved
+state "已拒绝" as Rejected
+state "待对账" as Reconciling
+state "已关闭" as Closed
+
+[*] --> Draft : 读者在对话/表单发起
+Draft --> Checking : 提交 readerId + barcode + idemKey
+Checking --> Rejected : 规则不通过\n[冻结/欠费/逾期/上限/预约]
+Checking --> Confirming : 规则通过 / 返回旧到期日与新到期日
+Confirming --> Closed : 超时未确认 / 动作过期
+Confirming --> Executing : 明确“确认”
+Confirming --> Closed : 读者“取消”
+Executing --> Approved : 本地事务提交成功
+Executing --> Reconciling : ILS 超时 / 结果未知
+Executing --> Rejected : 明确失败且未产生副作用
+Reconciling --> Approved : 按 idemKey 回查成功
+Reconciling --> Rejected : 对账确认失败
+Approved --> Closed : 归档
+Rejected --> Closed : 归档
+Approved --> Approved : 重复请求 / 幂等重放
+
+note right of Confirming
+  写操作的人工介入点：
+  读者必须看到图书、旧日期、
+  新日期与剩余次数后确认。
+end note
+note bottom of Reconciling
+  这是设计中的外部 ILS 分支；
+  本地 SQLite 原型没有外部事务，
+  因此运行时不会进入该状态。
+end note
+@enduml

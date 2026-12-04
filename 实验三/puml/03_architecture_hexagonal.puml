@@ -1,0 +1,74 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 13
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam ArrowColor #4F5D53
+skinparam packageStyle rectangle
+skinparam component {
+  BackgroundColor #FFFDF8
+  BorderColor #8C7B5F
+}
+
+package "适配器（可替换的外侧）" {
+  [ReaderWebAdapter]
+  [AgentChatAdapter]
+  [OpsConsoleAdapter]
+  [SqliteRepository]
+  [LlmIntentAdapter]
+  [CampusIdentityAdapter]
+  [OutboxAuditAdapter]
+}
+
+package "端口（由内层定义）" {
+  interface "LoanRepository" as P1
+  interface "AuditPort" as P2
+  interface "IdempotencyPort" as P3
+  interface "LlmPort" as P4
+  interface "IdentityPort" as P5
+}
+
+package "应用层" {
+  [RenewBookUseCase]
+  [ReserveBookUseCase]
+  [AgentOrchestrator]
+  [ConfirmationGate]
+}
+
+package "领域层（核心，零框架依赖）" {
+  [Loan]
+  [RenewalRequest]
+  [RenewalPolicy]
+  [Reservation]
+  [AuditEvent]
+}
+
+[ReaderWebAdapter] --> [RenewBookUseCase]
+[AgentChatAdapter] --> [AgentOrchestrator]
+[OpsConsoleAdapter] --> [RenewBookUseCase]
+[AgentOrchestrator] --> [ConfirmationGate]
+[AgentOrchestrator] --> [ReserveBookUseCase]
+[AgentOrchestrator] ..> P4 : 仅提出意图
+[RenewBookUseCase] --> [RenewalPolicy]
+[RenewBookUseCase] --> [Loan]
+[RenewBookUseCase] --> [RenewalRequest]
+[RenewBookUseCase] ..> P1
+[RenewBookUseCase] ..> P2
+[RenewBookUseCase] ..> P3
+[ReserveBookUseCase] --> [Reservation]
+[SqliteRepository] ..|> P1
+[OutboxAuditAdapter] ..|> P2
+[LlmIntentAdapter] ..|> P4
+[CampusIdentityAdapter] ..|> P5
+
+note right of [AgentOrchestrator]
+  编排层可以依赖 LLM 端口，
+  领域层不知道对话存在。
+end note
+note bottom of [RenewalPolicy]
+  规则判定顺序：
+  账户 → 归属 → 在借 → 逾期 →
+  次数 → 他人预约。
+end note
+@enduml

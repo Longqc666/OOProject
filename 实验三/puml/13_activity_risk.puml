@@ -1,0 +1,78 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #FFFDF8
+  BorderColor #1F4D3E
+  FontSize 11
+  DiamondBackgroundColor #F3EEE3
+  ArrowColor #4F5D53
+}
+skinparam swimlane {
+  BorderColor #8C7B5F
+  TitleBackgroundColor #E9E1D2
+  TitleFontColor #1D2A24
+}
+
+|读者|
+start
+:输入自然语言请求;
+|智能体|
+:风险闸门检查\n（注入 / 越权 / 隐私）;
+if (命中风险?) then (是)
+  :拒绝执行并说明边界;
+  :写审计事件;
+  |人工|
+  :接收转人工工单;
+  :复核并回复读者;
+  stop
+else (否)
+  |智能体|
+  :识别意图与槽位;
+  if (意图/槽位完整?) then (否)
+    :提出澄清问题;
+    |读者|
+    :补充书名/确认目标;
+    |智能体|
+    :重新识别;
+  else (是)
+    :选择工具;
+    if (读操作?) then (是)
+      |智能体|
+      :调用查询工具;
+      :组织回答 + 引用馆藏;
+    else (否 / 写操作)
+      |智能体|
+      :规则预检\n（资格 / 状态 / 次数 / 预约）;
+      if (预检通过?) then (否)
+        :解释拒绝原因;
+        :不修改任何记录;
+      else (是)
+        :展示影响并请求确认;
+        |读者|
+        :确认 / 取消;
+        |智能体|
+        if (明确确认?) then (否)
+          :关闭待办，不执行;
+        else (是)
+          :经 ToolGateway 调用应用服务;
+          :执行事务;
+          if (结果确定?) then (是)
+            :返回成功/失败 + 记录编号;
+          else (否 / 超时)
+            :标记 PENDING_RECONCILE;
+            |人工|
+            :对账并按结果收敛;
+          endif
+        endif
+      endif
+    endif
+  endif
+endif
+|智能体|
+:写审计与指标;
+|读者|
+:收到可解释答复;
+stop
+@enduml

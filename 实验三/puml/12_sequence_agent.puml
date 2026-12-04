@@ -1,0 +1,77 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #4F5D53
+  LifeLineBorderColor #8C7B5F
+  ParticipantBackgroundColor #FFFDF8
+  ParticipantBorderColor #1F4D3E
+  GroupBackgroundColor #F3EEE3
+}
+
+actor "读者" as Reader
+participant "对话界面" as UI
+participant "AgentOrchestrator" as AGENT
+participant "RiskGuard" as GUARD
+participant "IntentParser /\nLlmPort" as NLP
+participant "ToolRegistry" as TOOLS
+participant "ConfirmationGate" as GATE
+participant "RenewBookService" as SVC
+participant "RenewalPolicy" as POLICY
+database "SQLite" as DB
+
+Reader -> UI : “续借《百年孤独》”
+UI -> AGENT : message(readerId, sessionId, text)
+AGENT -> GUARD : inspect(text)
+alt 命中提示注入 / 越权
+  GUARD --> AGENT : BLOCK
+  AGENT -> DB : Audit(GUARDRAIL_TRIGGERED)
+  AGENT --> UI : 拒绝 + 可转人工
+else 正常输入
+  GUARD --> AGENT : PASS
+  AGENT -> NLP : parse(text, recentLoans)
+  NLP --> AGENT : Intent(RENEW, title=百年孤独)
+  AGENT -> TOOLS : find("renew_book")
+  TOOLS --> AGENT : ToolSpec(schema, write=true)
+  AGENT -> SVC : precheck(readerId, barcode)
+  SVC -> POLICY : evaluate(...)
+  POLICY --> SVC : APPROVED + newDue
+  SVC --> AGENT : 预检结果
+  AGENT -> DB : saveSession(CONFIRMING, PendingAction)
+  AGENT --> UI : 展示图书/旧日期/新日期/剩余次数\n“请确认”
+  UI --> Reader : 等待明确确认
+end
+
+== 读者确认之后 ==
+Reader -> UI : “确认”
+UI -> AGENT : message(... “确认”)
+AGENT -> GATE : verify(session, “确认”)
+alt 确认有效且未过期
+  GATE --> AGENT : OK
+  AGENT -> TOOLS : invoke("renew_book", args)
+  TOOLS -> SVC : renew(readerId, barcode, idemKey)
+  SVC -> POLICY : evaluate(...)
+  POLICY --> SVC : APPROVED
+  SVC -> DB : 更新借阅 + 申请 + 审计 + Outbox\n（同一事务）
+  DB --> SVC : COMMIT
+  SVC --> TOOLS : RenewalResult
+  TOOLS --> AGENT : ToolResult
+  AGENT -> DB : saveSession(IDLE)
+  AGENT --> UI : 办理完成 + 记录编号
+  UI --> Reader : 新到期日 + 可追溯编号
+else 取消 / 过期
+  GATE --> AGENT : DENY
+  AGENT --> UI : 未修改任何记录
+end
+
+note over NLP
+  离线模式：IntentParser 直接实现；
+  在线模式：LLM 只返回候选意图，
+  不返回可执行 SQL，也不能绕过 Gate。
+end note
+note over GATE
+  人工介入点：写操作必须由读者
+  在看到具体影响后明确确认。
+end note
+@enduml

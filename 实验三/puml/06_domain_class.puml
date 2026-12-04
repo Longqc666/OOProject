@@ -1,0 +1,175 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 34
+skinparam ranksep 46
+hide empty members
+hide circle
+
+class "读者 Reader" as Reader {
+  - readerId : String
+  - name : String
+  - readerType : ReaderType
+  - status : ReaderStatus
+  - quota : int
+  + maxRenewals() : int
+  + canBorrow() : boolean
+}
+
+class "书目 Book" as Book {
+  - isbn : String
+  - title : String
+  - author : String
+  - category : String
+  - publisher : String
+}
+
+class "副本 Copy" as Copy {
+  - barcode : String
+  - location : String
+  - status : CopyStatus
+  + isAvailable() : boolean
+}
+
+class "借阅 Loan" as Loan {
+  - loanId : String
+  - borrowedAt : DateTime
+  - dueAt : DateTime
+  - renewCount : int
+  - status : LoanStatus
+  - version : int
+  + isOverdue(at : DateTime) : boolean
+  + extendDue(days : int) : void
+}
+
+class "预约 Reservation" as Reservation {
+  - reservationId : String
+  - queueNo : int
+  - status : ReservationStatus
+  - createdAt : DateTime
+  + ready() : void
+  + cancel() : void
+}
+
+class "续借申请 RenewalRequest" as RenewalRequest {
+  - requestId : String
+  - idempotencyKey : String
+  - status : RenewalStatus
+  - reasonCode : ReasonCode
+  - oldDueAt : DateTime
+  - newDueAt : DateTime
+  - ruleVersion : String
+  - decidedAt : DateTime
+}
+
+class "续借规则 RenewalPolicy" as Policy {
+  - version : String
+  - extendDays : int = 30
+  - maxStudent : int = 2
+  - maxTeacher : int = 5
+  + evaluate(reader, loan, reservations) : RenewalDecision
+}
+
+class "审计事件 AuditEvent" as AuditEvent {
+  - eventId : String
+  - eventType : String
+  - actor : String
+  - subject : String
+  - payload : JSON
+  - createdAt : DateTime
+}
+
+class "Outbox 事件" as Outbox {
+  - eventId : String
+  - status : String
+  - retryCount : int
+}
+
+class "智能体会话 AgentSession" as AgentSession {
+  - sessionId : String
+  - state : AgentState
+  - updatedAt : DateTime
+}
+
+class "待确认动作 PendingAction" as Pending {
+  - type : String
+  - targetId : String
+  - summary : String
+  - expiresAt : DateTime
+}
+
+enum "ReaderType" as ReaderType {
+  STUDENT
+  TEACHER
+}
+enum "ReaderStatus" as ReaderStatus {
+  NORMAL
+  FROZEN
+  ARREARS
+}
+enum "CopyStatus" as CopyStatus {
+  AVAILABLE
+  ON_LOAN
+  RESERVED
+  LOST
+}
+enum "LoanStatus" as LoanStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+}
+enum "ReservationStatus" as ReservationStatus {
+  WAITING
+  READY
+  FULFILLED
+  CANCELLED
+}
+enum "RenewalStatus" as RenewalStatus {
+  APPROVED
+  REJECTED
+  PENDING_RECONCILE
+}
+enum "ReasonCode" as ReasonCode {
+  OK
+  ACCOUNT_FROZEN
+  ACCOUNT_ARREARS
+  NOT_OWNER
+  LOAN_NOT_ACTIVE
+  OVERDUE
+  MAX_RENEWALS
+  RESERVED_BY_OTHER
+}
+
+Reader "1" -- "0..*" Loan : 借阅
+Book "1" *-- "1..*" Copy : 拥有
+Copy "1" -- "0..*" Loan : 被借出
+Reader "1" -- "0..*" Reservation : 发起
+Book "1" -- "0..*" Reservation : 被预约
+Loan "1" -- "0..*" RenewalRequest : 历史申请
+RenewalRequest "*" --> "1" Policy : 固化版本
+Reader "1" -- "0..*" AgentSession : 拥有
+AgentSession "1" *-- "0..1" Pending : 持有
+AuditEvent ..> RenewalRequest : subjectId
+Outbox ..> AuditEvent : 同事务写入
+
+Reader --> ReaderType
+Reader --> ReaderStatus
+Copy --> CopyStatus
+Loan --> LoanStatus
+Reservation --> ReservationStatus
+RenewalRequest --> RenewalStatus
+RenewalRequest --> ReasonCode
+
+note right of Loan
+  overdue 由 dueAt 与当前时间
+  派生，不落库为独立状态；
+  状态机中的“逾期”是业务视图。
+end note
+note bottom of RenewalRequest
+  Loan 1 — 0..* 申请：
+  保留多次续借历史，
+  而不是只保留“当前申请”。
+end note
+@enduml

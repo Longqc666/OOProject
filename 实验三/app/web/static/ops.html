@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>馆员运营台 · 阡陌图书馆</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/ops.css">
+</head>
+<body>
+<div class="grain"></div>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 44 44"><path d="M9 10.5c5.5-2.2 10-1.4 13 1.1 3-2.5 7.5-3.3 13-1.1v23c-5.5-2.2-10-1.4-13 1.1-3-2.5-7.5-3.3-13-1.1z"/><path d="M22 11.6v23"/><path d="M13 16.5c2.2-.6 4.2-.3 5.8.5M13 21c2.2-.6 4.2-.3 5.8.5M25.2 17c1.6-.8 3.6-1.1 5.8-.5M25.2 21.5c1.6-.8 3.6-1.1 5.8-.5"/></svg>
+    </span>
+    <span class="brand-text"><strong>阡陌图书馆</strong><em>OPERATIONS DESK</em></span>
+  </a>
+  <nav class="nav">
+    <a href="/">读者空间</a>
+    <a class="active" href="/ops">运营总览</a>
+  </nav>
+  <div class="reader-chip">
+    <span class="avatar">馆</span>
+    <span class="reader-meta"><strong>陈屿</strong><em>馆员 · 流通服务台</em></span>
+  </div>
+</header>
+
+<main class="shell ops-shell">
+  <section class="ops-head">
+    <div>
+      <p class="eyebrow"><span></span> OPERATIONS / LIVE</p>
+      <h1>流通运营总览</h1>
+      <p>续借、预约与异常工单的实时视图。所有数字来自同一条审计链。</p>
+    </div>
+    <div class="ops-clock" id="opsClock">—</div>
+  </section>
+
+  <section class="stats ops-stats">
+    <article class="stat"><span class="stat-label">馆藏册数</span><strong id="opBooks">—</strong><em>册</em><span class="stat-foot" id="opAvail">可借 — 册</span></article>
+    <article class="stat accent"><span class="stat-label">在借</span><strong id="opLoans">—</strong><em>册</em><span class="stat-foot">全馆流通中</span></article>
+    <article class="stat warning"><span class="stat-label">逾期</span><strong id="opOverdue">—</strong><em>册</em><span class="stat-foot">需人工提醒</span></article>
+    <article class="stat"><span class="stat-label">今日续借</span><strong id="opRenew">—</strong><em>次</em><span class="stat-foot" id="opReject">拒绝 — 次</span></article>
+  </section>
+
+  <div class="ops-grid">
+    <section class="panel ops-main">
+      <div class="panel-head">
+        <div><p class="section-no">01 / RENEWAL LEDGER</p><h2>续借流水</h2></div>
+        <span class="badge">审计同源</span>
+      </div>
+      <div class="table-wrap">
+        <table class="ops-table">
+          <thead><tr><th>时间</th><th>读者</th><th>图书</th><th>结果</th><th>规则版本</th><th>记录号</th></tr></thead>
+          <tbody id="renewTable"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="ops-side">
+      <section class="panel policy-card">
+        <p class="section-no">02 / POLICY</p>
+        <h2>生效规则</h2>
+        <div class="policy-version"><span id="policyVersion">RENEW-2026.3</span><span class="badge">已发布</span></div>
+        <ul class="policy-list">
+          <li><span>学生续借上限</span><strong id="studentMax">2 次</strong></li>
+          <li><span>教师续借上限</span><strong id="teacherMax">5 次</strong></li>
+          <li><span>每次顺延</span><strong id="extendDays">30 天</strong></li>
+          <li><span>预约优先</span><strong>强制</strong></li>
+          <li><span>逾期续借</span><strong>禁止</strong></li>
+        </ul>
+        <p class="policy-note">规则版本随每次申请固化；修改规则不影响已受理记录的可追溯性。</p>
+      </section>
+
+      <section class="panel audit-card">
+        <div class="panel-head"><div><p class="section-no">03 / AUDIT TRAIL</p><h2>审计事件</h2></div></div>
+        <div class="audit-list" id="auditList"></div>
+      </section>
+    </aside>
+  </div>
+  <footer class="footer"><span>阡陌图书馆 · 馆员运营台</span><span>数据每 10 秒刷新 · 演示环境</span></footer>
+</main>
+<script src="/ops.js"></script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+@startuml
+skinparam defaultFontName "Microsoft YaHei"
+skinparam backgroundColor #FBF8F1
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #4F5D53
+  LifeLineBorderColor #8C7B5F
+  ParticipantBackgroundColor #FFFDF8
+  ParticipantBorderColor #1F4D3E
+  GroupBackgroundColor #F3EEE3
+}
+
+actor "读者" as Reader
+participant "读者 Web 端" as UI
+participant "Renewal API" as API
+participant "RenewBookService" as SVC
+participant "RenewalPolicy" as POLICY
+participant "LoanRepository" as REPO
+participant "ILS Adapter\n(可选)" as ILS
+database "SQLite\n业务 + 审计" as DB
+
+Reader -> UI : 续借《百年孤独》
+UI -> API : POST /api/renew\n{readerId, barcode, idemKey}
+API -> SVC : renew(readerId, barcode, idemKey)
+
+SVC -> REPO : findIdempotency(idemKey)
+REPO --> SVC : cachedResult | null
+alt 幂等键已存在
+  SVC --> API : 上次结果（replayed=true）
+  API --> UI : 200 相同结果
+  UI --> Reader : 不重复顺延
+else 新请求
+  SVC -> REPO : loadLoan(readerId, barcode)
+  REPO --> SVC : Loan(version, dueAt, renewCount)
+  SVC -> REPO : countOtherReservations(isbn, readerId)
+  REPO --> SVC : reservationCount
+  SVC -> POLICY : evaluate(reader, loan, count)
+
+  alt 规则拒绝
+    POLICY --> SVC : REJECTED + reasonCode
+    SVC -> REPO : insert RenewalRequest(REJECTED)\n+ AuditEvent + Outbox
+    REPO -> DB : COMMIT（拒绝也留痕）
+    SVC --> API : status=REJECTED, message
+    API --> UI : 409 / 业务结果
+    UI --> Reader : 说明原因，不改到期日
+  else 规则通过
+    POLICY --> SVC : APPROVED + newDueAt
+    SVC -> ILS : commitRenewal(idemKey)
+    alt ILS 成功 / 本地模式
+      ILS --> SVC : receipt
+      SVC -> REPO : UPDATE loan\nWHERE version = oldVersion
+      alt 乐观锁冲突
+        REPO --> SVC : rowCount = 0
+        SVC -> REPO : insert RenewalRequest(REJECTED, CONFLICT)
+        SVC --> API : 请刷新后重试
+      else 更新成功
+        SVC -> REPO : insert RenewalRequest(APPROVED)\n+ AuditEvent + Outbox
+        REPO -> DB : COMMIT（同一事务）
+        SVC --> API : APPROVED + newDueAt + remaining
+        API --> UI : 200
+        UI --> Reader : 新到期日 + 剩余次数
+      end
+    else ILS 超时 / 结果未知
+      ILS --> SVC : Timeout
+      SVC -> REPO : insert RenewalRequest(PENDING_RECONCILE)\n+ AuditEvent
+      REPO -> DB : COMMIT
+      SVC --> API : 202 处理中
+      API --> UI : 稍后在对账结果中查看
+      UI --> Reader : 不提示“失败”，避免重复续借
+    end
+  end
+end
+
+note over SVC, DB
+  业务写、申请记录、审计与 Outbox
+  必须在同一个本地事务中提交。
+end note
+note over POLICY
+  判定顺序：账户 → 归属 → 在借 →
+  逾期 → 次数 → 他人预约。
+end note
+@enduml

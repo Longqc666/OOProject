@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阡陌图书馆 · 智能借阅助手</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="grain"></div>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 44 44"><path d="M9 10.5c5.5-2.2 10-1.4 13 1.1 3-2.5 7.5-3.3 13-1.1v23c-5.5-2.2-10-1.4-13 1.1-3-2.5-7.5-3.3-13-1.1z"/><path d="M22 11.6v23"/><path d="M13 16.5c2.2-.6 4.2-.3 5.8.5M13 21c2.2-.6 4.2-.3 5.8.5M25.2 17c1.6-.8 3.6-1.1 5.8-.5M25.2 21.5c1.6-.8 3.6-1.1 5.8-.5"/></svg>
+    </span>
+    <span class="brand-text"><strong>阡陌图书馆</strong><em>QIANMO LIBRARY</em></span>
+  </a>
+  <nav class="nav">
+    <a class="active" href="/">读者空间</a>
+    <a href="#loans">我的借阅</a>
+    <a href="#catalog">馆藏检索</a>
+    <a href="/ops">馆员运营</a>
+  </nav>
+  <div class="reader-chip" id="readerChip">
+    <span class="avatar">林</span>
+    <span class="reader-meta"><strong>林知夏</strong><em>学生 · R001</em></span>
+    <span class="chevron">⌄</span>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span></span> FRIDAY, DEC 04 · 图书馆开放至 22:00</p>
+      <h1><span id="greeting" style="color:inherit;font-style:normal">下午好</span>，林知夏。<br><span>今天想读点什么？</span></h1>
+      <p class="hero-sub">馆藏、借阅、续借和预约都在一处。拿不准的时候，右边的小助手可以替你查。</p>
+    </div>
+    <div class="hero-note">
+      <span class="pulse"></span>
+      <div><strong>智能助手在线</strong><em>规则校验 · 操作前确认 · 全程留痕</em></div>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="账户概览">
+    <article class="stat"><span class="stat-label">在借图书</span><strong id="statLoans">—</strong><em>本</em><span class="stat-foot">借阅上限 10 本</span></article>
+    <article class="stat accent"><span class="stat-label">可续借</span><strong id="statRenewable">—</strong><em>本</em><span class="stat-foot">按规则实时计算</span></article>
+    <article class="stat warning"><span class="stat-label">已逾期</span><strong id="statOverdue">—</strong><em>本</em><span class="stat-foot" id="overdueHint">请尽快归还</span></article>
+    <article class="stat"><span class="stat-label">预约中</span><strong id="statReservations">—</strong><em>本</em><span class="stat-foot">到馆自动通知</span></article>
+  </section>
+
+  <div class="workspace">
+    <div class="main-col">
+      <section class="panel catalog-panel" id="catalog">
+        <div class="panel-head">
+          <div>
+            <p class="section-no">01 / COLLECTION</p>
+            <h2>馆藏检索</h2>
+          </div>
+          <div class="segmented" id="tabs">
+            <button class="seg active" data-tab="catalog">馆藏</button>
+            <button class="seg" data-tab="loans">我的借阅 <span id="loanBadge">3</span></button>
+          </div>
+        </div>
+        <div class="search-row">
+          <label class="search-box">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg>
+            <input id="searchInput" type="search" placeholder="搜书名、作者或 ISBN，例如「设计模式」" autocomplete="off">
+            <kbd>⌘ K</kbd>
+          </label>
+          <button class="btn ghost" id="clearFilter">重置</button>
+        </div>
+        <div class="chips" id="categoryChips"></div>
+
+        <div id="catalogView">
+          <div class="result-line"><span id="resultCount">8 本馆藏</span><span class="sort">按相关度 · 可借优先</span></div>
+          <div class="book-grid" id="bookGrid"></div>
+        </div>
+
+        <div id="loansView" hidden>
+          <div class="result-line"><span>当前借阅与续借资格</span><span class="sort">应还日期升序</span></div>
+          <div class="loan-list" id="loanList"></div>
+        </div>
+      </section>
+
+      <section class="panel reservation-panel" id="reservations" hidden>
+        <div class="panel-head"><div><p class="section-no">02 / HOLDS</p><h2>我的预约</h2></div></div>
+        <div id="reservationList"></div>
+      </section>
+    </div>
+
+    <aside class="assistant-panel" aria-label="智能借阅助手">
+      <div class="assistant-head">
+        <div class="assistant-id">
+          <span class="orb"><i></i></span>
+          <div><strong>小阡</strong><em>智能借阅助手 · 离线演示模式</em></div>
+        </div>
+        <span class="status-dot" title="服务正常"></span>
+      </div>
+      <div class="chat" id="chat">
+        <div class="msg agent">
+          <div class="msg-label">小阡 <span>刚刚</span></div>
+          <div class="bubble" id="introBubble">下午好，林知夏。我可以帮你找书、查借阅、续借或预约。<br><br>写操作我会先做规则预检，再请你确认；不会直接改记录。</div>
+        </div>
+        <div class="quick" id="quickActions">
+          <button data-say="我借了哪些书？">查我的借阅</button>
+          <button data-say="续借《百年孤独》">续借一本书</button>
+          <button data-say="找一本社会学的书">找社科书</button>
+        </div>
+      </div>
+      <div class="chat-foot">
+        <div class="tool-note"><span class="shield">✓</span> 工具调用受授权与业务规则双重校验</div>
+        <form class="composer" id="chatForm">
+          <input id="chatInput" placeholder="说说你想找的书，或要办的借阅…" autocomplete="off">
+          <button type="submit" aria-label="发送">
+            <svg viewBox="0 0 24 24"><path d="M4 12 20 4l-4.5 16-4.2-6.2L4 12Z"/><path d="m11.3 13.8 4.2-6.2"/></svg>
+          </button>
+        </form>
+        <p class="disclaimer">回答依据馆藏与借阅数据生成；规则问题请以服务台解释为准。</p>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="footer">
+    <span>阡陌图书馆 · 面向对象分析与设计实验三原型</span>
+    <span>数据为演示用途 · 2026</span>
+  </footer>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <p class="section-no">CONFIRM ACTION</p>
+    <h3 id="modalTitle">确认操作</h3>
+    <p id="modalBody"></p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="modalCancel">取消</button>
+      <button class="btn primary" id="modalOk">确认执行</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
